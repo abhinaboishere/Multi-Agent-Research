@@ -1,14 +1,32 @@
+from pathlib import Path
 from langchain.agents import create_agent
-from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from tools import web_search , scrape_url 
+from tools import web_search, scrape_url
 from dotenv import load_dotenv
+import os
 
-load_dotenv()
+load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env")
 
-#model setup 
-llm = ChatOpenAI(model = "gpt-4o-mini",temperature=0)
+# model setup: support either naming convention used across projects
+api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+if not api_key:
+    raise ValueError("No Gemini API key found in GOOGLE_API_KEY or GEMINI_API_KEY environment variable!")
+
+# Prefer a currently supported Gemini model. Override with GOOGLE_MODEL or GEMINI_MODEL if needed.
+# NOTE (Aug 2026): the 2.x Flash line (gemini-2.5-flash, gemini-2.0-flash, etc.)
+# has been retired/deprecated for new users. Current GA models are the 3.x
+# line — gemini-3.5-flash-lite is the cheapest/highest-throughput option
+# (best for staying under free-tier limits), gemini-3.6-flash trades a bit
+# more quota for stronger reasoning. Model availability shifts fast, so if
+# this ever 404s again, check https://ai.google.dev/gemini-api/docs/models
+model_name = os.getenv("GOOGLE_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+llm = ChatGoogleGenerativeAI(
+    model=model_name,
+    temperature=0,
+    google_api_key=api_key,
+)
 
 
 #1st agent 
@@ -75,4 +93,3 @@ One line verdict:
 ])
 
 critic_chain = critic_prompt | llm | StrOutputParser()
-
